@@ -1,0 +1,55 @@
+import random
+from datetime import datetime, timedelta
+
+from riskplatform.features import add_features
+
+COLUMNS = {
+    "id": "int", "from_bank": "string", "from_account": "string",
+    "to_bank": "string", "to_account": "string", "amount_paid": "decimal(20,6)",
+    "payment_currency": "string", "receiving_currency": "string", "event_ts": "timestamp",
+}
+
+
+def features_by_id(spark, rows):
+    # Load as text, then cast, so results do not depend on this machine's timezone.
+    text = [tuple(str(value) for value in row) for row in rows]
+    df = spark.createDataFrame(text, ", ".join(f"{c} string" for c in COLUMNS))
+    df = df.selectExpr(*[f"cast({c} as {t}) as {c}" for c, t in COLUMNS.items()])
+    return {r.id: r for r in add_features(df).collect()}
+
+
+def tx(id, when, to="B", amount=100, bank="1", currency="USD", received="USD"):
+    ts = datetime(2022, 9, 3) + timedelta(minutes=when)
+    return (id, bank, "A", "9", to, amount, currency, received, ts)
+
+
+def test_hand_checked_history(spark):
+    rows = features_by_id(spark, [
+        tx(1, 0, amount=100),
+        tx(2, 30, amount=300),
+        tx(3, 60, to="C", amount=400),
+        tx(4, 60, to="C", amount=999),               # same minute as 3
+        tx(5, 24 * 60 + 30, amount=50),              # exactly 24h after 2
+        tx(6, 45, bank="2"),                         # same number, other bank
+        tx(7, 50, currency="EUR", received="USD"),
+    ])
+    assert [rows[i].sent_count_1h for i in (1, 2, 3, 4, 6)] == [0, 1, 3, 3, 0]
+    assert rows[5].sent_count_24h == 4               # 2, 7, 3 and 4, but not 1
+    assert rows[1].amount_vs_avg is None
+    assert rows[3].amount_vs_avg == 2.0              # 400 / avg(100, 300)
+    assert rows[7].amount_vs_avg is None             # first EUR payment
+    assert [rows[i].is_new_receiver for i in (1, 2, 3, 4, 5)] == [1, 0, 1, 1, 0]
+    assert [rows[i].is_cross_currency for i in (1, 7)] == [0, 1]
+
+
+def test_future_transactions_never_change_the_past(spark):
+    rng = random.Random(1)
+    rows = [
+        tx(i, rng.randrange(5 * 24 * 60), to=rng.choice("BCDE"), amount=rng.randrange(1, 500))
+        for i in range(200)
+    ]
+    cutoff = datetime(2022, 9, 5)
+    everything = features_by_id(spark, rows)
+    past_only = features_by_id(spark, [r for r in rows if r[8] < cutoff])
+    assert 0 < len(past_only) < len(everything)
+    assert all(everything[i] == row for i, row in past_only.items())
