@@ -40,6 +40,11 @@ def add_features(tx: DataFrame) -> DataFrame:
         .orderBy("ts_seconds")
         .rangeBetween(Window.unboundedPreceding, -1)
     )
+    receiver_past_same_currency = (
+        Window.partitionBy("receiver", "receiving_currency")
+        .orderBy("ts_seconds")
+        .rangeBetween(Window.unboundedPreceding, -1)
+    )
     past_same_pair = (
         Window.partitionBy("sender", "receiver")
         .orderBy("ts_seconds")
@@ -47,10 +52,21 @@ def add_features(tx: DataFrame) -> DataFrame:
     )
 
     amount = F.col("amount_paid").cast("double")
+    received = F.col("amount_received").cast("double")
     return (
         tx.withColumn("sent_count_1h", F.count("*").over(past_hour))
         .withColumn("sent_count_24h", F.count("*").over(past_day))
         .withColumn("received_count_24h", F.count("*").over(receiver_past_day))
+        # Many different senders paying one account is the "fan-in" pattern.
+        .withColumn(
+            "received_unique_senders_24h",
+            F.size(F.collect_set("sender").over(receiver_past_day)),
+        )
+        # Null means the receiver has no history in this currency.
+        .withColumn(
+            "received_amount_vs_avg",
+            received / F.avg(received).over(receiver_past_same_currency),
+        )
         # Null means the sender has no history in this currency.
         .withColumn("amount_vs_avg", amount / F.avg(amount).over(past_same_currency))
         .withColumn("is_new_receiver", (F.count("*").over(past_same_pair) == 0).cast("int"))
@@ -83,5 +99,6 @@ if __name__ == "__main__":
     result.select(
         "sender", "event_ts", "sent_count_1h", "sent_count_24h",
         "amount_vs_avg", "is_new_receiver", "received_count_24h",
+        "received_unique_senders_24h", "received_amount_vs_avg",
     ).show(10, truncate=False)
     spark.stop()
