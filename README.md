@@ -24,6 +24,24 @@ download `HI-Small_Trans.csv` from "IBM Transactions for Anti Money Laundering"
 on Kaggle into `data/raw/` and run the same two steps on it without
 `--warehouse`, so fake and real rows never mix.
 
+## Benchmark: pandas vs. Spark
+
+Time to compute the three window count features (`sent_count_1h`,
+`sent_count_24h`, `received_count_24h`) on the earliest N transactions.
+Both read the same Parquet file. Median of 3 runs, on a MacBook (Apple
+Silicon, 8 cores, 8 GB RAM), Spark in local mode:
+
+| rows | pandas (s) | Spark (s) | same answers |
+|---:|---:|---:|:---:|
+| 100,000 | 3.3 | 0.3 | yes |
+| 1,000,000 | 15.5 | 1.2 | yes |
+| 5,078,345 | 23.7 | 8.3 | yes |
+
+The pandas version uses `groupby().rolling()`, the usual way to write this.
+Its cost depends a lot on how many accounts there are, not only on rows.
+
+    python -m riskplatform.benchmark --rows 100000 1000000 5078345
+
 ## Roadmap
 
 Core
