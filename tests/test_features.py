@@ -18,9 +18,9 @@ def features_by_id(spark, rows):
     return {r.id: r for r in add_features(df).collect()}
 
 
-def tx(id, when, to="B", amount=100, bank="1", currency="USD", received="USD"):
+def tx(id, when, to="B", amount=100, bank="1", currency="USD", received="USD", to_bank="9"):
     ts = datetime(2022, 9, 3) + timedelta(minutes=when)
-    return (id, bank, "A", "9", to, amount, currency, received, ts)
+    return (id, bank, "A", to_bank, to, amount, currency, received, ts)
 
 
 def test_hand_checked_history(spark):
@@ -40,6 +40,23 @@ def test_hand_checked_history(spark):
     assert rows[7].amount_vs_avg is None             # first EUR payment
     assert [rows[i].is_new_receiver for i in (1, 2, 3, 4, 5)] == [1, 0, 1, 1, 0]
     assert [rows[i].is_cross_currency for i in (1, 7)] == [0, 1]
+
+
+def test_received_count_24h(spark):
+    rows = features_by_id(spark, [
+        tx(1, 0),                                    # receiver 9_B, first payment
+        tx(2, 30, bank="2"),                         # other sender, same receiver
+        tx(3, 30),                                   # same minute as 2
+        tx(4, 24 * 60 + 30),                         # exactly 24h after 2 and 3
+        tx(5, 10, to="C"),                           # other receiver
+        tx(6, 40, to_bank="8"),                      # same number, other bank
+    ])
+    assert rows[1].received_count_24h == 0
+    assert rows[2].received_count_24h == 1           # 1, from a different sender
+    assert rows[3].received_count_24h == 1           # 1, but not 2 (same minute)
+    assert rows[4].received_count_24h == 2           # 2 and 3, but not 1
+    assert rows[5].received_count_24h == 0
+    assert rows[6].received_count_24h == 0
 
 
 def test_future_transactions_never_change_the_past(spark):

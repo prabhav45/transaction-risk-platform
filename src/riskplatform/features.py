@@ -1,4 +1,4 @@
-"""Describe each transaction using only the sender's earlier behavior.
+"""Describe each transaction using only earlier behavior of its sender and receiver.
 
 Usage: python -m riskplatform.features
 """
@@ -29,6 +29,10 @@ def add_features(tx: DataFrame) -> DataFrame:
     by_sender = Window.partitionBy("sender").orderBy("ts_seconds")
     past_hour = by_sender.rangeBetween(-HOUR, -1)
     past_day = by_sender.rangeBetween(-DAY, -1)
+    # Same idea, but counting what the receiver got, from any sender.
+    receiver_past_day = (
+        Window.partitionBy("receiver").orderBy("ts_seconds").rangeBetween(-DAY, -1)
+    )
 
     # Amounts are only comparable within one currency.
     past_same_currency = (
@@ -46,6 +50,7 @@ def add_features(tx: DataFrame) -> DataFrame:
     return (
         tx.withColumn("sent_count_1h", F.count("*").over(past_hour))
         .withColumn("sent_count_24h", F.count("*").over(past_day))
+        .withColumn("received_count_24h", F.count("*").over(receiver_past_day))
         # Null means the sender has no history in this currency.
         .withColumn("amount_vs_avg", amount / F.avg(amount).over(past_same_currency))
         .withColumn("is_new_receiver", (F.count("*").over(past_same_pair) == 0).cast("int"))
@@ -77,6 +82,6 @@ if __name__ == "__main__":
     print(f"{result.count()} rows in {FEATURES}")
     result.select(
         "sender", "event_ts", "sent_count_1h", "sent_count_24h",
-        "amount_vs_avg", "is_new_receiver",
+        "amount_vs_avg", "is_new_receiver", "received_count_24h",
     ).show(10, truncate=False)
     spark.stop()
