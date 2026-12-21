@@ -1,0 +1,54 @@
+# Scoring API on Kubernetes: settings, two copies of the server, and one
+# stable address in front of them.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: risk-api-config
+data:
+  ALERT_THRESHOLD: "0.5"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: risk-api
+  labels: {app: risk-api}
+spec:
+  replicas: 2                     # two copies: one can restart while the other serves
+  selector:
+    matchLabels: {app: risk-api}
+  template:
+    metadata:
+      labels: {app: risk-api}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: api
+          image: risk-api:dev
+          imagePullPolicy: IfNotPresent   # use the image loaded into kind
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: {name: risk-api-config}
+          # Ready: send it traffic. Live: restart it if this stops answering.
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: risk-api
+spec:
+  selector: {app: risk-api}
+  ports:
+    - port: 80
+      targetPort: 8000
