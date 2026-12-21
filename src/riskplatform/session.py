@@ -1,5 +1,7 @@
 """Local Spark session with an Iceberg catalog named `risk`."""
 
+import os
+import sys
 from pathlib import Path
 
 from pyspark.sql import SparkSession
@@ -8,6 +10,9 @@ ICEBERG_PACKAGE = "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.6.1"
 
 
 def get_spark(warehouse: str = "warehouse") -> SparkSession:
+    # Spark starts helper Python processes with whatever `python3` is first on
+    # PATH. If that version differs from this one, jobs fail, so pin it here.
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
     return (
         SparkSession.builder.master("local[*]")
         .appName("riskplatform")

@@ -7,7 +7,9 @@ name = "riskplatform"
 version = "0.1.0"
 description = "Transaction risk-scoring pipeline on Spark and Iceberg"
 requires-python = ">=3.10,<3.13"
-dependencies = ["pyspark==3.5.3"]
+# PySpark 3.5's toPandas() imports distutils, which Python 3.12 removed;
+# setuptools puts it back.
+dependencies = ["pyspark==3.5.3", "setuptools>=68"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pandas>=2.2", "pyarrow>=15"]
