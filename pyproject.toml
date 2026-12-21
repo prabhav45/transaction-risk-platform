@@ -12,7 +12,9 @@ requires-python = ">=3.10,<3.13"
 dependencies = ["pyspark==3.5.3", "setuptools>=68"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pandas>=2.2", "pyarrow>=15"]
+dev = ["pytest>=8", "pandas>=2.2", "pyarrow>=15", "riskplatform[ml]"]
+# XGBoost on a Mac also needs OpenMP: brew install libomp
+ml = ["pandas>=2.2", "pyarrow>=15", "scikit-learn>=1.5", "xgboost>=2.1", "torch>=2.3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
