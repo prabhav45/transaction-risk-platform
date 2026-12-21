@@ -1,0 +1,6 @@
+# Send only what the image needs; data/ alone is ~900 MB.
+*
+!requirements-api.txt
+!src/
+!models/
+**/__pycache__

@@ -1,0 +1,7 @@
+# Libraries for the scoring API image only (no Spark, no PyTorch).
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+# CPU-only build: the standard package adds ~200 MB of GPU libraries on Linux.
+xgboost-cpu==3.4.1
+pandas==3.1.2
