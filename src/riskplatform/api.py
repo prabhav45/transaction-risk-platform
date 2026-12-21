@@ -76,7 +76,7 @@ def create_app(model_dir: str, threshold: float) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok", "model_version": scorer.version}
+        return {"status": "ok", "model_version": scorer.version, "alert_threshold": scorer.threshold}
 
     @app.post("/score")
     def score(payment: Payment) -> Score:
@@ -85,9 +85,14 @@ def create_app(model_dir: str, threshold: float) -> FastAPI:
     return app
 
 
+def default_threshold(model_dir: str) -> float:
+    """ALERT_THRESHOLD if set, else the one picked by `riskplatform.threshold`."""
+    if "ALERT_THRESHOLD" in os.environ:
+        return float(os.environ["ALERT_THRESHOLD"])
+    return json.loads((Path(model_dir) / "threshold.json").read_text())["threshold"]
+
+
 def main() -> FastAPI:
     """Build the app from environment variables, so Docker and Kubernetes can set them."""
-    return create_app(
-        os.environ.get("MODEL_DIR", "models"),
-        float(os.environ.get("ALERT_THRESHOLD", "0.5")),
-    )
+    model_dir = os.environ.get("MODEL_DIR", "models")
+    return create_app(model_dir, default_threshold(model_dir))

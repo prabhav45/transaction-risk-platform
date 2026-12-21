@@ -5,7 +5,9 @@ kind: ConfigMap
 metadata:
   name: risk-api-config
 data:
-  ALERT_THRESHOLD: "0.5"
+  # Leave ALERT_THRESHOLD unset to use models/threshold.json (500 alerts/day).
+  # Set it here to override, e.g. ALERT_THRESHOLD: "0.15"
+  MODEL_DIR: /app/models
 ---
 apiVersion: apps/v1
 kind: Deployment

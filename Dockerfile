@@ -12,7 +12,8 @@ RUN pip install --no-cache-dir -r requirements-api.txt
 
 COPY src/ src/
 COPY models/ models/
-ENV PYTHONPATH=/app/src MODEL_DIR=/app/models ALERT_THRESHOLD=0.5
+# The alert threshold comes from models/threshold.json unless ALERT_THRESHOLD is set.
+ENV PYTHONPATH=/app/src MODEL_DIR=/app/models
 
 # Do not run the server as root.
 RUN useradd --create-home --uid 10001 app

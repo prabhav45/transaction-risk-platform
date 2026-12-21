@@ -1,0 +1,7 @@
+{
+  "alerts_per_day": 500,
+  "threshold": 0.09062111377716064,
+  "test_alerts_per_day": 443.3,
+  "test_precision": 0.412,
+  "test_recall": 0.372
+}
