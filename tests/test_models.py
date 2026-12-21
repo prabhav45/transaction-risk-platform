@@ -46,7 +46,14 @@ def test_xgboost_learns_the_pattern_and_explains_it():
     assert m.pr_auc(test[m.LABEL], m.score_xgboost(model, X["test"])) > 0.95
     top = test[m.LABEL].to_numpy().argmax()        # a real laundering row
     why = " ".join(m.reasons(model, X["test"].iloc[[top]])[0])
-    assert "received_count_24h" in why and "payment_format=ACH" in why
+    assert "received_count_24h" in why and "payment_format=ACH (+" in why
+
+
+def test_describe():
+    assert m.describe("payment_format=ACH", 1.0) == "payment_format=ACH"
+    assert m.describe("payment_format=ACH", 0.0) == "not payment_format=ACH"
+    assert m.describe("amount_vs_avg", float("nan")) == "amount_vs_avg missing (no history)"
+    assert m.describe("sent_count_1h", 3.0) == "sent_count_1h=3"
 
 
 def test_blend_keeps_the_better_model():

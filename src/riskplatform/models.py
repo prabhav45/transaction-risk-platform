@@ -97,11 +97,17 @@ def reasons(model: xgb.XGBClassifier, X: pd.DataFrame, top: int = 3) -> list[lis
     contribs = model.get_booster().predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
     out = []
     for row, values in zip(contribs, X.itertuples(index=False)):
-        best = np.argsort(-row)[:top]
-        out.append([
-            f"{X.columns[i]}={values[i]:.4g} (+{row[i]:.2f})" for i in best if row[i] > 0
-        ])
+        best = [i for i in np.argsort(-row)[:top] if row[i] > 0]
+        out.append([f"{describe(X.columns[i], values[i])} (+{row[i]:.2f})" for i in best])
     return out
+
+
+def describe(column: str, value: float) -> str:
+    if "=" in column:                       # one-hot column, e.g. payment_format=ACH
+        return column if value == 1 else f"not {column}"
+    if np.isnan(value):
+        return f"{column} missing (no history)"
+    return f"{column}={value:.4g}"
 
 
 # --- 5. Ensemble: kept only if it beats XGBoost alone ------------------------
@@ -127,7 +133,7 @@ def best_blend(y_val, val_scores: dict[str, np.ndarray], steps: int = 5):
         blended = sum(w * ranks[n] for w, n in zip(weights, names))
         score = pr_auc(y_val, blended)
         if score > best[1]:
-            best = (dict(zip(names, weights / weights.sum())), score)
+            best = ({n: float(w) for n, w in zip(names, weights / weights.sum())}, score)
     return best
 
 

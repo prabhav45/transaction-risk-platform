@@ -42,6 +42,34 @@ Its cost depends a lot on how many accounts there are, not only on rows.
 
     python -m riskplatform.benchmark --rows 100000 1000000 5078345
 
+## Model results
+
+    python -m riskplatform.dataset
+    python -m riskplatform.train
+
+Labels are synthetic (IBM AML simulator), so these numbers say how well the
+models find this simulator's laundering, not real-world fraud.
+
+Rows after 2022-09-10 are dropped (1,108 rows, mostly laundering, so a
+model could learn the date). The rest is split by time: train Sept 1-6,
+validation Sept 6-8, test Sept 8-10. Test has 1,015,418 payments, 1,143 of
+them laundering, so random guessing scores 0.0011.
+
+| model | val PR-AUC | test PR-AUC | test precision in top 1,000 |
+|---|---:|---:|---:|
+| baseline: laundering rate of the payment format | 0.007 | 0.007 | 0.007 |
+| Isolation Forest (no labels) | 0.002 | 0.002 | 0.002 |
+| XGBoost | 0.406 | 0.382 | 0.420 |
+| XGBoost + account embeddings | 0.312 | 0.267 | 0.317 |
+| ensemble (0.8 XGBoost, 0.2 with embeddings) | 0.410 | 0.390 | 0.429 |
+
+- Isolation Forest is barely above random: this simulator's laundering does
+  not look unusual without labels.
+- Embeddings hurt, most likely by memorizing training-period accounts.
+- The ensemble passed the "beats XGBoost on validation" rule by 0.004, which
+  is within noise, and XGBoost's early stopping used the same validation
+  data. The API serves plain XGBoost.
+
 ## Roadmap
 
 Core
