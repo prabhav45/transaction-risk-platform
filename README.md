@@ -98,6 +98,39 @@ The pipeline writes to `warehouse-daily/`, separate from the full load in
 `warehouse/`. A backfill of Sept 1-2 that re-ran Sept 1 left exactly
 1,869,370 rows (1,114,921 + 754,449), with no duplicates.
 
+## Scoring API
+
+`POST /score` takes one payment's features and returns a score from 0 to 1,
+whether it passes the alert threshold, and the features that raised the
+score most. `GET /health` reports the model version (a hash of the model
+file). The model in `models/` is the XGBoost from the results above; after
+retraining, copy `data/model/xgboost*.json` there.
+
+    uvicorn riskplatform.api:main --factory --port 8000     # docs at /docs
+    curl -X POST localhost:8000/score -H 'content-type: application/json' \
+      -d @tests/example_payment.json
+
+The image holds only the API, the model, XGBoost (CPU build) and pandas: no
+Spark, PyTorch or scikit-learn.
+
+    docker build -t risk-api:dev .
+    docker run -p 8000:8000 risk-api:dev
+
+Local Kubernetes with kind (two replicas, health probes, settings in a
+ConfigMap):
+
+    kind create cluster --name risk
+    kind load docker-image risk-api:dev --name risk
+    kubectl apply -f k8s/api.yaml
+    kubectl port-forward service/risk-api 8080:80
+
+On a Mac, Docker can run in Colima (`brew install colima docker kind
+kubectl`, then `colima start --cpu 4 --memory 4`).
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the tests, checks the DAG,
+builds and smoke-tests the image, deploys it to a throwaway kind cluster,
+and on `main` publishes it to the GitHub container registry.
+
 ## Roadmap
 
 Core

@@ -1,0 +1,92 @@
+# CI: test everything on every push and pull request.
+# CD: on main, publish the API image to GitHub's container registry.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4    # Spark 3.5 officially supports Java 17
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cache the Iceberg jar Spark downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          key: ivy-iceberg-1.6.1
+      - name: Install
+        run: |
+          # CPU-only PyTorch: the default Linux build adds gigabytes of GPU libraries.
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  dag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Airflow, pinned like the README says
+        run: |
+          pip install "apache-airflow==3.4.1" pytest \
+            --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+      - run: python -m pytest -q --noconftest tests/test_dag.py
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t risk-api:dev .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name api -p 8000:8000 risk-api:dev
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf -X POST localhost:8000/score -H 'content-type: application/json' \
+            -d @tests/example_payment.json | tee response.json
+          grep -q '"reasons"' response.json
+          docker rm -f api
+      - name: Deploy to a throwaway Kubernetes cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+      - run: |
+          kind load docker-image risk-api:dev --name ci
+          kubectl apply -f k8s/api.yaml
+          kubectl rollout status deployment/risk-api --timeout=180s
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [image, dag]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/risk-api:${{ github.sha }}
+            ghcr.io/${{ github.repository }}/risk-api:latest
