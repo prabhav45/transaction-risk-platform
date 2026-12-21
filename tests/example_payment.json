@@ -1,0 +1,14 @@
+{
+  "transaction_id": "example-1",
+  "payment_format": "ACH",
+  "payment_currency": "US Dollar",
+  "amount_paid": 12500.0,
+  "sent_count_1h": 0,
+  "sent_count_24h": 0,
+  "amount_vs_avg": null,
+  "is_new_receiver": 1,
+  "is_cross_currency": 0,
+  "received_count_24h": 3,
+  "received_unique_senders_24h": 3,
+  "received_amount_vs_avg": null
+}

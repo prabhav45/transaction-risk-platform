@@ -1,0 +1,63 @@
+{
+  "columns": [
+    "sent_count_1h",
+    "sent_count_24h",
+    "amount_vs_avg",
+    "is_new_receiver",
+    "is_cross_currency",
+    "received_count_24h",
+    "received_unique_senders_24h",
+    "received_amount_vs_avg",
+    "log_amount",
+    "payment_format=ACH",
+    "payment_format=Bitcoin",
+    "payment_format=Cash",
+    "payment_format=Cheque",
+    "payment_format=Credit Card",
+    "payment_format=Reinvestment",
+    "payment_format=Wire",
+    "payment_currency=Australian Dollar",
+    "payment_currency=Bitcoin",
+    "payment_currency=Brazil Real",
+    "payment_currency=Canadian Dollar",
+    "payment_currency=Euro",
+    "payment_currency=Mexican Peso",
+    "payment_currency=Ruble",
+    "payment_currency=Rupee",
+    "payment_currency=Saudi Riyal",
+    "payment_currency=Shekel",
+    "payment_currency=Swiss Franc",
+    "payment_currency=UK Pound",
+    "payment_currency=US Dollar",
+    "payment_currency=Yen",
+    "payment_currency=Yuan"
+  ],
+  "categories": {
+    "payment_format": [
+      "ACH",
+      "Bitcoin",
+      "Cash",
+      "Cheque",
+      "Credit Card",
+      "Reinvestment",
+      "Wire"
+    ],
+    "payment_currency": [
+      "Australian Dollar",
+      "Bitcoin",
+      "Brazil Real",
+      "Canadian Dollar",
+      "Euro",
+      "Mexican Peso",
+      "Ruble",
+      "Rupee",
+      "Saudi Riyal",
+      "Shekel",
+      "Swiss Franc",
+      "UK Pound",
+      "US Dollar",
+      "Yen",
+      "Yuan"
+    ]
+  }
+}

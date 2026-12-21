@@ -71,3 +71,19 @@ def test_embeddings_give_nan_for_unseen_accounts():
     assert features.shape == (2, 9)
     assert not features.iloc[0].isna().any()
     assert np.isnan(features.loc[1, "pair_score"]) and np.isnan(features.loc[1, "sender_emb_0"])
+
+
+def test_saved_model_scores_like_the_trained_one(tmp_path):
+    """The API loads a plain Booster; it must give the classifier's scores."""
+    import xgboost as xgb
+
+    train, val = frame(3000), frame(1000, seed=1)
+    cats = m.categories(train)
+    X_train, X_val = m.make_matrix(train, cats), m.make_matrix(val, cats)
+    model = m.fit_xgboost(X_train, train[m.LABEL], X_val, val[m.LABEL])
+    model.save_model(tmp_path / "model.json")
+    loaded = xgb.Booster(model_file=str(tmp_path / "model.json"))
+    assert loaded.num_boosted_rounds() > loaded.best_iteration + 1   # extra trees exist
+    np.testing.assert_allclose(
+        m.score_xgboost(loaded, X_val), model.predict_proba(X_val)[:, 1], rtol=1e-6
+    )

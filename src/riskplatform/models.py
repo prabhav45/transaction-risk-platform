@@ -11,30 +11,10 @@ import xgboost as xgb
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import average_precision_score
 
-LABEL = "is_laundering"
-NUMERIC = [
-    "sent_count_1h", "sent_count_24h", "amount_vs_avg", "is_new_receiver",
-    "is_cross_currency", "received_count_24h", "received_unique_senders_24h",
-    "received_amount_vs_avg",
-]
-CATEGORICAL = ["payment_format", "payment_currency"]
-
-
-def categories(train: pd.DataFrame) -> dict[str, list[str]]:
-    """The category values seen in training, so every split gets the same columns."""
-    return {c: sorted(train[c].unique()) for c in CATEGORICAL}
-
-
-def make_matrix(df: pd.DataFrame, cats: dict[str, list[str]]) -> pd.DataFrame:
-    """Numbers only. Nulls stay NaN, meaning "no history"; XGBoost handles them."""
-    X = df[NUMERIC].astype("float64")
-    # Amounts are in many currencies, so the currency columns give them meaning.
-    X["log_amount"] = np.log1p(df["amount_paid"].astype("float64"))
-    for column, values in cats.items():
-        for value in values:          # a value unseen in training gets all zeros
-            X[f"{column}={value}"] = (df[column] == value).astype("float64")
-    return X
-
+from riskplatform.scoring import (  # noqa: F401  (re-exported for train.py)
+    CATEGORICAL, LABEL, NUMERIC, categories, describe, make_matrix, reasons,
+    score_xgboost,
+)
 
 def pr_auc(y, scores) -> float:
     return float(average_precision_score(y, scores))
@@ -82,32 +62,6 @@ def fit_xgboost(X_train, y_train, X_val, y_val, seed: int = 0) -> xgb.XGBClassif
         random_state=seed, n_jobs=-1,
     )
     return model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
-
-
-def score_xgboost(model: xgb.XGBClassifier, X: pd.DataFrame) -> np.ndarray:
-    return model.predict_proba(X)[:, 1]
-
-
-def reasons(model: xgb.XGBClassifier, X: pd.DataFrame, top: int = 3) -> list[list[str]]:
-    """For each row, the features that pushed its score up the most.
-
-    Uses SHAP values: each prediction is split into one contribution per
-    feature, and the contributions add up to the model's output.
-    """
-    contribs = model.get_booster().predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
-    out = []
-    for row, values in zip(contribs, X.itertuples(index=False)):
-        best = [i for i in np.argsort(-row)[:top] if row[i] > 0]
-        out.append([f"{describe(X.columns[i], values[i])} (+{row[i]:.2f})" for i in best])
-    return out
-
-
-def describe(column: str, value: float) -> str:
-    if "=" in column:                       # one-hot column, e.g. payment_format=ACH
-        return column if value == 1 else f"not {column}"
-    if np.isnan(value):
-        return f"{column} missing (no history)"
-    return f"{column}={value:.4g}"
 
 
 # --- 5. Ensemble: kept only if it beats XGBoost alone ------------------------
