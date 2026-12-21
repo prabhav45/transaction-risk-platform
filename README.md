@@ -70,6 +70,34 @@ them laundering, so random guessing scores 0.0011.
   is within noise, and XGBoost's early stopping used the same validation
   data. The API serves plain XGBoost.
 
+## Daily pipeline (Airflow)
+
+`dags/risk_pipeline.py` runs once per day: ingest that day's file, rebuild
+features, check quality. Failed tasks retry twice, waiting longer each time;
+the quality check never retries, since bad data does not fix itself.
+Re-running a day replaces its rows, so backfills are safe.
+
+Airflow gets its own virtual environment so its pinned libraries never
+clash with Spark or PyTorch. Its tasks call the project's `.venv`.
+
+    python -m riskplatform.split_days data/raw/HI-Small_Trans.csv   # data/landing/YYYY-MM-DD.csv
+
+    python3.12 -m venv .venv-airflow
+    .venv-airflow/bin/pip install "apache-airflow==3.4.1" \
+      --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+    export PATH=$PWD/.venv-airflow/bin:$PATH AIRFLOW_HOME=$PWD/airflow-home \
+      AIRFLOW__CORE__DAGS_FOLDER=$PWD/dags AIRFLOW__CORE__LOAD_EXAMPLES=False
+
+    airflow dags test risk_pipeline 2022-09-01          # one run, no scheduler
+    airflow standalone                                   # scheduler + UI on :8080
+    airflow dags unpause risk_pipeline
+    airflow backfill create --dag-id risk_pipeline \
+      --from-date 2022-09-01 --to-date 2022-09-02 --reprocess-behavior completed
+
+The pipeline writes to `warehouse-daily/`, separate from the full load in
+`warehouse/`. A backfill of Sept 1-2 that re-ran Sept 1 left exactly
+1,869,370 rows (1,114,921 + 754,449), with no duplicates.
+
 ## Roadmap
 
 Core
