@@ -16,6 +16,10 @@ def get_spark(warehouse: str = "warehouse") -> SparkSession:
     return (
         SparkSession.builder.master("local[*]")
         .appName("riskplatform")
+        # Everything runs on this machine, so always use its own address.
+        # Otherwise Spark picks the network address, which breaks when it changes.
+        .config("spark.driver.bindAddress", "127.0.0.1")
+        .config("spark.driver.host", "127.0.0.1")
         .config("spark.jars.packages", ICEBERG_PACKAGE)
         .config(
             "spark.sql.extensions",
