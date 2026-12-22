@@ -135,6 +135,33 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the tests, checks the DAG,
 builds and smoke-tests the image, deploys it to a throwaway kind cluster,
 and on `main` publishes it to the GitHub container registry.
 
+## Alerts service (Java, Spring Boot)
+
+`alerts-service/` receives payments, asks the scoring API for a score, and
+stores an alert for each flagged payment so analysts can review it.
+
+| endpoint | what it does |
+|---|---|
+| `POST /payments` | score one payment; returns the score, reasons and `alert_id` if flagged |
+| `GET /alerts?status=OPEN` | list alerts, highest score first |
+| `GET /alerts/{id}` | one alert |
+| `PATCH /alerts/{id}` | review: `{"status": "CONFIRMED" or "DISMISSED", "note": "..."}` |
+
+Sending the same payment twice returns the same alert. If the scoring API is
+down, the service answers 503 instead of hanging. Alerts are kept in an
+in-memory H2 database, so they are lost on restart; a real deployment would
+use PostgreSQL.
+
+    cd alerts-service
+    ./mvnw test                                     # 8 tests, with a fake scoring API
+    SCORING_URL=http://localhost:8000 ./mvnw spring-boot:run   # port 8080
+
+On Kubernetes it finds the scoring API by its Service name, `risk-api`:
+
+    docker build -t alerts-service:dev alerts-service
+    kind load docker-image alerts-service:dev --name risk
+    kubectl apply -f k8s/alerts.yaml
+
 ## Roadmap
 
 Core
@@ -152,7 +179,7 @@ Core
 
 Extensions
 
-- [ ] 7. Java Spring Boot alerts API that calls the scoring service
+- [x] 7. Java Spring Boot alerts API that calls the scoring service
 - [ ] 8. Neo4j account graph, with queries for circular money flows
 - [ ] 9. LLM investigator: calls tools for scores, history and graph queries,
       and returns a structured JSON report
