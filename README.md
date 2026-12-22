@@ -1,10 +1,14 @@
 # Transaction Risk Platform
 
-Flags suspicious accounts in financial transactions, using Spark and Iceberg.
+Scores bank payments for money-laundering risk: Spark and Iceberg for data,
+XGBoost for the model, Airflow for the daily pipeline, and a FastAPI service
+on Docker and Kubernetes. Trained and tested on the synthetic IBM AML dataset,
+so results describe that simulator, not real-world fraud.
 
 ## Setup
 
-Needs Python 3.10-3.12 and Java 11 or 17.
+Needs Python 3.12 and Java 17 (CI uses 17; Java 21 has also worked locally).
+On a Mac, XGBoost also needs OpenMP: `brew install libomp`.
 
     python3 -m venv .venv
     source .venv/bin/activate
@@ -135,15 +139,15 @@ and on `main` publishes it to the GitHub container registry.
 
 Core
 
-- [ ] 1. Ingest and validate into Iceberg, safe to re-run (written, Iceberg write not yet tested)
-- [ ] 2. Per-account features in Spark, using past data only; pandas vs. Spark benchmark
-- [ ] 3. Models: time-based split, PR-AUC, compared against a simple baseline
+- [x] 1. Ingest and validate into Iceberg, safe to re-run
+- [x] 2. Per-account features in Spark, using past data only; pandas vs. Spark benchmark
+- [x] 3. Models: time-based split, PR-AUC, compared against a simple baseline
   - Isolation Forest (scikit-learn) for unsupervised anomaly scores
-  - XGBoost on Spark for classification
+  - XGBoost for classification, with SHAP reasons for each flag
   - Account embeddings from the transaction graph (PyTorch)
   - Ensemble of the above, kept only if it beats XGBoost alone
-- [ ] 4. Airflow DAG with retries and backfills
-- [ ] 5. FastAPI scoring service, Docker, Kubernetes, GitHub Actions CI/CD
+- [x] 4. Airflow DAG with retries and backfills
+- [x] 5. FastAPI scoring service, Docker, Kubernetes, GitHub Actions CI/CD
 - [ ] 6. Drift monitoring and alerts
 
 Extensions
