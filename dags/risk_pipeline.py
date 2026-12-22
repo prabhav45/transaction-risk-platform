@@ -1,4 +1,4 @@
-"""Daily pipeline: load one day's file, rebuild features, check the result.
+"""Daily pipeline: load one day's file, rebuild features, check quality and drift.
 
 Each run processes the file named for its logical date ({{ ds }}), for
 example data/landing/2022-09-01.csv.
@@ -52,4 +52,11 @@ with DAG(
         bash_command=f"{RUN}.quality {DAY_FILE} --warehouse {WAREHOUSE}",
         retries=0,            # bad data will not fix itself by retrying
     )
-    ingest >> features >> quality
+    # Last step: compare the day with normal data (PSI). A red task here is
+    # the drift alert; it runs after the data is loaded, so nothing is lost.
+    drift = BashOperator(
+        task_id="check_drift",
+        bash_command=f"{RUN}.drift check {{{{ ds }}}} --warehouse {WAREHOUSE} --fail",
+        retries=0,
+    )
+    ingest >> features >> quality >> drift

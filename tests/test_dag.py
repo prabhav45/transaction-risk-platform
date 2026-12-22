@@ -22,9 +22,12 @@ def test_dag_structure():
     assert order == {
         "ingest": {"build_features"},
         "build_features": {"check_quality"},
-        "check_quality": set(),
+        "check_quality": {"check_drift"},
+        "check_drift": set(),
     }
     assert dag.max_active_runs == 1 and not dag.catchup
     assert dag.get_task("ingest").retries == 2
     assert dag.get_task("check_quality").retries == 0
+    assert dag.get_task("check_drift").retries == 0
+    assert "--fail" in dag.get_task("check_drift").bash_command
     assert "{{ ds }}.csv" in dag.get_task("ingest").bash_command

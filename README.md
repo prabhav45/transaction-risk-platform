@@ -162,6 +162,28 @@ On Kubernetes it finds the scoring API by its Service name, `risk-api`:
     kind load docker-image alerts-service:dev --name risk
     kubectl apply -f k8s/alerts.yaml
 
+## Drift monitoring
+
+`riskplatform.drift` compares each day with normal data using the Population
+Stability Index (PSI) on every feature, the amount, the payment format and
+the model's scores. Under 0.1 is stable, 0.1-0.25 worth watching, over 0.25
+drift. In Airflow, `check_drift` is the last task and fails on drift, so a
+red run is the alert; the day's data is already loaded by then.
+
+    python -m riskplatform.drift reference    # from training days since Sept 2
+    python -m riskplatform.drift check        # every day; or give dates
+
+What it found on the real data:
+
+| days | worst PSI | why |
+|---|---:|---|
+| Sept 1 | 3.87 (payment format) | simulator warm-up: all 481,056 "Reinvestment" payments happen this day, and 37% of receivers are new |
+| Sept 2-10 | 0.07-0.40 | normal days; the Sunday (Sept 4) has fewer payments, so 24-hour counts run low |
+| Sept 11-18 | 8.59 (payment format) | the 1,108 late rows: all ACH, 59% laundering |
+
+Because Sept 1 looks nothing like a normal day, the reference uses training
+days from Sept 2 on.
+
 ## Roadmap
 
 Core
@@ -175,7 +197,7 @@ Core
   - Ensemble of the above, kept only if it beats XGBoost alone
 - [x] 4. Airflow DAG with retries and backfills
 - [x] 5. FastAPI scoring service, Docker, Kubernetes, GitHub Actions CI/CD
-- [ ] 6. Drift monitoring and alerts
+- [x] 6. Drift monitoring and alerts
 
 Extensions
 
