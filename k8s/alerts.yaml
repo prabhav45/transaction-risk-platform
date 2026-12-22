@@ -1,0 +1,49 @@
+# Java alerts service: receives payments, asks risk-api for a score, and
+# keeps an alert for each flagged one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alerts
+  labels: {app: alerts}
+spec:
+  # One copy: alerts live in an in-memory database, so a second copy would
+  # have its own separate list. With PostgreSQL this could scale out.
+  replicas: 1
+  selector:
+    matchLabels: {app: alerts}
+  template:
+    metadata:
+      labels: {app: alerts}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: alerts
+          image: alerts-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SCORING_URL
+              value: http://risk-api      # the risk-api Service, found by name
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8080}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: 8080}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alerts
+spec:
+  selector: {app: alerts}
+  ports:
+    - port: 80
+      targetPort: 8080
